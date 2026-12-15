@@ -516,8 +516,21 @@
       const list = extractList(data);
       if (list.length > 0) {
         state.items = list;
-        if (data.shopStartedAt) state.startedAt = Number(data.shopStartedAt);
-        if (data.shopBonusSeconds !== undefined) state.bonusSec = Number(data.shopBonusSeconds);
+        if (data && data.shopStartedAt) state.startedAt = Number(data.shopStartedAt);
+        if (data && data.shopBonusSeconds !== undefined) state.bonusSec = Number(data.shopBonusSeconds);
+        const serverCheckedOut = Boolean(
+          data && (
+            data.checkedOut === true ||
+            String(data.status || '').toUpperCase().includes('CHECKED') ||
+            String(data.phase || '').toUpperCase().includes('CHECKED')
+          )
+        );
+        if (serverCheckedOut) {
+          state.checkedOut = true;
+          if (data.elapsedSeconds !== undefined && state.finalSeconds === null) {
+            state.finalSeconds = Number(data.elapsedSeconds);
+          }
+        }
       } else if (forceEmpty) {
         state.items = [];
       }
@@ -572,7 +585,7 @@
       state.checkedOut = false;
       state.finalSeconds = null;
       state.hasActiveLocalShop = true;
-      render({ shopEntries: state.items, shopStartedAt: state.startedAt, shopBonusSeconds: state.bonusSec });
+      render({ shopEntries: state.items, shopStartedAt: state.startedAt, shopBonusSeconds: state.bonusSec, checkedOut: false });
       await postAction(action, { id: it.id, index: idx });
     }
 
@@ -591,7 +604,8 @@
           { id: '4', name: 'Sourdough Loaf', status: 'pending' }
         ],
         shopStartedAt: state.startedAt,
-        shopBonusSeconds: 0
+        shopBonusSeconds: 0,
+        checkedOut: false
       });
     }
 
@@ -613,7 +627,7 @@
       state.hasActiveLocalShop = true;
       updateStatusBar();
       triggerConfettiBurst(100);
-      await postAction('checked_out', { elapsedSeconds: elapsed });
+      await postAction('checked_out', { checkedOut: true, status: 'CHECKED_OUT', elapsedSeconds: elapsed });
     }
 
     function clearLocalShop() {
@@ -621,7 +635,7 @@
       state.checkedOut = false;
       state.finalSeconds = null;
       state.celebratedCartFull = false;
-      render({ shopEntries: [] }, true);
+      render({ shopEntries: [], checkedOut: false }, true);
     }
 
     function addCustomItem(ev) {
@@ -636,7 +650,7 @@
       state.celebratedCartFull = false;
       state.hasActiveLocalShop = true;
       state.items.push({ id: 'c_' + Date.now(), name: val, status: 'pending' });
-      render({ shopEntries: state.items, shopStartedAt: state.startedAt, shopBonusSeconds: state.bonusSec });
+      render({ shopEntries: state.items, shopStartedAt: state.startedAt, shopBonusSeconds: state.bonusSec, checkedOut: false });
       postAction('add', { newItemName: val });
     }
 
