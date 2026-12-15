@@ -81,7 +81,6 @@
       80% { transform: translate(2px, 1px) rotate(0.2deg); }
     }
 
-    /* Remote Panel (?control=1) */
     #remote {
       display: none;
       background: var(--bg-panel);
@@ -206,7 +205,6 @@
       border-color: var(--accent-cyan);
     }
 
-    /* Top Status Bar */
     .status-bar {
       display: flex;
       justify-content: space-between;
@@ -268,7 +266,6 @@
       transition: width 0.3s ease;
     }
 
-    /* Checklist Rows */
     .row {
       display: flex;
       justify-content: space-between;
@@ -360,10 +357,13 @@
 
   <script>
     const RENDER_URL = 'https://torque-receiver.onrender.com';
+    const STORAGE_KEY = 'papagigs_shop_sync_v1';
     const isCtrl = new URLSearchParams(location.search).get('control') === '1';
     if (isCtrl) {
       document.body.classList.add('control-mode');
     }
+
+    const channel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('papagigs_shop_channel') : null;
 
     let state = {
       items: [],
@@ -374,6 +374,57 @@
       finalSeconds: null,
       celebratedCartFull: false
     };
+
+    function broadcastState() {
+      const payload = {
+        items: state.items,
+        startedAt: state.startedAt,
+        bonusSec: state.bonusSec,
+        hasActiveLocalShop: state.hasActiveLocalShop,
+        checkedOut: state.checkedOut,
+        finalSeconds: state.finalSeconds,
+        ts: Date.now()
+      };
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      } catch (e) {}
+      if (channel) {
+        try {
+          channel.postMessage(payload);
+        } catch (e) {}
+      }
+    }
+
+    function applySharedPayload(payload) {
+      if (!payload || typeof payload !== 'object') return;
+      state.items = Array.isArray(payload.items) ? payload.items : [];
+      if (payload.startedAt) state.startedAt = Number(payload.startedAt);
+      if (payload.bonusSec !== undefined) state.bonusSec = Number(payload.bonusSec);
+      state.hasActiveLocalShop = Boolean(payload.hasActiveLocalShop);
+      state.checkedOut = Boolean(payload.checkedOut);
+      state.finalSeconds = payload.finalSeconds !== undefined && payload.finalSeconds !== null
+        ? Number(payload.finalSeconds)
+        : null;
+      render({
+        shopEntries: state.items,
+        shopStartedAt: state.startedAt,
+        shopBonusSeconds: state.bonusSec,
+        checkedOut: state.checkedOut,
+        elapsedSeconds: state.finalSeconds
+      }, state.items.length === 0);
+    }
+
+    if (channel) {
+      channel.onmessage = (ev) => applySharedPayload(ev.data);
+    }
+
+    window.addEventListener('storage', (ev) => {
+      if (ev.key === STORAGE_KEY && ev.newValue) {
+        try {
+          applySharedPayload(JSON.parse(ev.newValue));
+        } catch (e) {}
+      }
+    });
 
     function getEmoji(nameStr) {
       const n = String(nameStr || '').toLowerCase();
@@ -409,7 +460,6 @@
       return `${mins}:${secs}`;
     }
 
-    // Confetti
     const canvas = document.getElementById('confetti-canvas');
     const ctx = canvas.getContext('2d');
     let particles = [];
@@ -586,6 +636,7 @@
       state.finalSeconds = null;
       state.hasActiveLocalShop = true;
       render({ shopEntries: state.items, shopStartedAt: state.startedAt, shopBonusSeconds: state.bonusSec, checkedOut: false });
+      broadcastState();
       await postAction(action, { id: it.id, index: idx });
     }
 
@@ -607,10 +658,12 @@
         shopBonusSeconds: 0,
         checkedOut: false
       });
+      broadcastState();
     }
 
     function addTwoMin() {
       state.bonusSec += 120;
+      broadcastState();
     }
 
     function triggerPanicTest() {
@@ -618,6 +671,7 @@
       state.finalSeconds = null;
       const par = Math.max(120, (state.items.length || 3) * 60 + state.bonusSec);
       state.startedAt = Date.now() - (par + 15) * 1000;
+      broadcastState();
     }
 
     async function markCheckedOut() {
@@ -627,6 +681,7 @@
       state.hasActiveLocalShop = true;
       updateStatusBar();
       triggerConfettiBurst(100);
+      broadcastState();
       await postAction('checked_out', { checkedOut: true, status: 'CHECKED_OUT', elapsedSeconds: elapsed });
     }
 
@@ -636,6 +691,7 @@
       state.finalSeconds = null;
       state.celebratedCartFull = false;
       render({ shopEntries: [], checkedOut: false }, true);
+      broadcastState();
     }
 
     function addCustomItem(ev) {
@@ -651,6 +707,7 @@
       state.hasActiveLocalShop = true;
       state.items.push({ id: 'c_' + Date.now(), name: val, status: 'pending' });
       render({ shopEntries: state.items, shopStartedAt: state.startedAt, shopBonusSeconds: state.bonusSec, checkedOut: false });
+      broadcastState();
       postAction('add', { newItemName: val });
     }
 
@@ -701,7 +758,17 @@
       } catch (e) {}
     }
 
-    render({ shopEntries: [] });
+    try {
+      const saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) {
+        applySharedPayload(JSON.parse(saved));
+      } else {
+        render({ shopEntries: [] });
+      }
+    } catch (e) {
+      render({ shopEntries: [] });
+    }
+
     poll();
     setInterval(poll, 3000);
   </script>
