@@ -2,878 +2,167 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Papa Gigs — Live Shop HUD & Remote</title>
-  <script src="https://cdn.socket.io/4.7.5/socket.io.min.js"></script>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Papa Gigs Shop HUD</title>
   <style>
-    :root {
-      --bg-card: rgba(15, 23, 42, 0.90);
-      --border-subtle: rgba(255, 255, 255, 0.14);
-      --text-main: #f8fafc;
-      --text-muted: #94a3b8;
-      --accent-green: #10b981;
-      --accent-green-glow: rgba(16, 185, 129, 0.45);
-      --accent-cyan: #22d3ee;
-      --accent-amber: #f59e0b;
-      --accent-amber-glow: rgba(245, 158, 11, 0.5);
-      --accent-red: #ef4444;
-      --accent-red-glow: rgba(239, 68, 68, 0.65);
-    }
-
-    * {
-      box-sizing: border-box;
-      margin: 0;
-      padding: 0;
-      -webkit-tap-highlight-color: transparent;
-    }
-
+    * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
       background: transparent;
-      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
-      color: var(--text-main);
-      overflow: hidden;
+      font-family: system-ui, -apple-system, sans-serif;
+      color: #f8fafc;
+      padding: 12px;
     }
-
-    /* ==================== CONTROLLER MODE (?control=1) ==================== */
     body.control-mode {
       background: #070b14;
-      overflow-y: auto;
-      padding: 14px 14px 90px;
     }
-
-    body.control-mode #widget-container {
-      width: 100%;
-      max-width: 540px;
-      margin: 0 auto;
-    }
-
-    .remote-panel {
-      display: none;
-      background: #111827;
-      border: 1px solid rgba(255, 255, 255, 0.14);
-      border-radius: 14px;
-      padding: 14px;
-      margin-bottom: 14px;
-      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
-    }
-
-    body.control-mode .remote-panel {
-      display: block;
-    }
-
-    .remote-header {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 12px;
-      gap: 8px;
-    }
-
-    .remote-title {
-      font-size: 14px;
-      font-weight: 900;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
-      color: var(--accent-cyan);
-    }
-
-    .remote-sync-pill {
-      font-size: 11px;
-      font-weight: 700;
-      padding: 4px 8px;
-      border-radius: 999px;
-      background: rgba(16, 185, 129, 0.16);
-      border: 1px solid rgba(16, 185, 129, 0.45);
-      color: #34d399;
-    }
-
-    .remote-sync-pill.offline {
-      background: rgba(239, 68, 68, 0.18);
-      border-color: rgba(239, 68, 68, 0.5);
-      color: #fca5a5;
-    }
-
-    .remote-btn-row {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 8px;
-      margin-bottom: 10px;
-    }
-
-    .remote-btn-row.three-col {
-      grid-template-columns: repeat(3, 1fr);
-    }
-
-    .r-btn {
-      appearance: none;
+    .panel {
+      background: rgba(15, 23, 42, 0.94);
       border: 1px solid rgba(255, 255, 255, 0.16);
-      background: rgba(255, 255, 255, 0.06);
-      color: #ffffff;
-      font-weight: 800;
-      font-size: 12px;
-      padding: 11px 10px;
-      border-radius: 10px;
-      cursor: pointer;
-      transition: transform 0.1s ease, background 0.15s ease;
-      text-align: center;
-    }
-
-    .r-btn:active {
-      transform: scale(0.97);
-    }
-
-    .r-btn.cyan {
-      background: rgba(34, 211, 238, 0.16);
-      border-color: rgba(34, 211, 238, 0.5);
-      color: #67e8f9;
-    }
-
-    .r-btn.amber {
-      background: rgba(245, 158, 11, 0.18);
-      border-color: rgba(245, 158, 11, 0.5);
-      color: #fcd34d;
-    }
-
-    .r-btn.red {
-      background: rgba(239, 68, 68, 0.18);
-      border-color: rgba(239, 68, 68, 0.5);
-      color: #fca5a5;
-    }
-
-    .r-btn.green {
-      background: rgba(16, 185, 129, 0.2);
-      border-color: rgba(16, 185, 129, 0.55);
-      color: #6ee7b7;
-    }
-
-    .add-item-form {
-      display: flex;
-      gap: 8px;
-    }
-
-    .add-item-input {
-      flex: 1;
-      background: rgba(0, 0, 0, 0.45);
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      color: #ffffff;
-      border-radius: 10px;
-      padding: 11px 12px;
-      font-size: 14px;
-      outline: none;
-    }
-
-    .add-item-input:focus {
-      border-color: var(--accent-cyan);
-    }
-
-    /* ==================== STREAM OVERLAY CONTAINER ==================== */
-    #widget-container {
-      position: relative;
-      width: 1500px;
-      margin: 0 auto;
-    }
-
-    #confetti-canvas {
-      position: fixed;
-      inset: 0;
-      width: 100vw;
-      height: 100vh;
-      pointer-events: none;
-      z-index: 999;
-    }
-
-    .subdock-container {
-      display: flex;
-      flex-direction: column;
-      background: var(--bg-card);
-      border: 1px solid var(--border-subtle);
-      border-top: none;
-      border-radius: 0 0 12px 12px;
-      padding: 12px 16px;
-      color: var(--text-main);
-      width: fit-content;
-      max-width: 920px;
-      min-width: 360px;
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.55);
-      backdrop-filter: blur(8px);
-      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
-    }
-
-    body.control-mode .subdock-container {
-      width: 100%;
+      border-radius: 12px;
+      padding: 14px;
       max-width: 540px;
-      min-width: 0;
-      border: 1px solid var(--border-subtle);
-      border-radius: 14px;
+      margin: 0 auto 12px;
     }
-
-    .subdock-container.hidden {
-      display: none !important;
-    }
-
-    /* ==================== TIMER & PANIC ESCALATION ==================== */
-    .subdock-container.panic-sweat {
-      border-color: var(--accent-amber);
-      box-shadow: 0 0 22px var(--accent-amber-glow), 0 8px 24px rgba(0, 0, 0, 0.6);
-      animation: sweat-pulse 1.8s infinite ease-in-out;
-    }
-
-    .subdock-container.panic-alert {
-      border-color: var(--accent-red);
-      box-shadow: 0 0 30px var(--accent-red-glow), 0 8px 28px rgba(0, 0, 0, 0.7);
-      animation: panic-shake 0.55s infinite;
-    }
-
-    .subdock-container.shop-complete {
-      border-color: var(--accent-green);
-      box-shadow: 0 0 32px var(--accent-green-glow), 0 10px 28px rgba(0, 0, 0, 0.65);
-    }
-
-    @keyframes sweat-pulse {
-      0%, 100% { box-shadow: 0 0 14px rgba(245, 158, 11, 0.35); }
-      50% { box-shadow: 0 0 28px rgba(245, 158, 11, 0.75); }
-    }
-
-    @keyframes panic-shake {
-      0%, 100% { transform: translate(0, 0) rotate(0deg); }
-      20% { transform: translate(-3px, 1px) rotate(-0.35deg); }
-      40% { transform: translate(3px, -1px) rotate(0.35deg); }
-      60% { transform: translate(-2px, -1px) rotate(-0.2deg); }
-      80% { transform: translate(2px, 1px) rotate(0.2deg); }
-    }
-
-    @keyframes item-pop {
-      0% { transform: scale(0.92); background: rgba(16, 185, 129, 0.35); }
-      60% { transform: scale(1.03); }
-      100% { transform: scale(1); }
-    }
-
-    /* ==================== SHOP HEADER & PROGRESS ==================== */
-    .shop-header {
-      display: flex;
-      flex-wrap: wrap;
-      align-items: center;
-      justify-content: space-between;
-      gap: 10px;
-      margin-bottom: 10px;
-    }
-
-    .shop-header-left {
-      display: flex;
-      align-items: center;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
-
-    .shop-header-right {
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-
-    .subdock-status-badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 7px;
-      background: rgba(16, 185, 129, 0.2);
-      border: 1px solid var(--accent-green);
-      padding: 5px 11px;
-      border-radius: 6px;
-      font-weight: 900;
-      font-size: 12px;
-      letter-spacing: 0.7px;
-      color: #34d399;
-      text-transform: uppercase;
-      white-space: nowrap;
-    }
-
-    .subdock-status-badge.label-shopping {
-      background: rgba(245, 158, 11, 0.18);
-      border-color: var(--accent-amber);
-      color: #fbbf24;
-    }
-
-    .subdock-status-badge.status-panic {
-      background: rgba(239, 68, 68, 0.25);
-      border-color: var(--accent-red);
-      color: #fca5a5;
-    }
-
-    .subdock-status-badge.status-done {
-      background: rgba(16, 185, 129, 0.28);
-      border-color: #34d399;
-      color: #a7f3d0;
-    }
-
-    .pulse-dot {
-      width: 7px;
-      height: 7px;
-      background-color: #34d399;
-      border-radius: 50%;
-      box-shadow: 0 0 8px #34d399;
-      animation: pulse 1.4s infinite;
-    }
-
-    .label-shopping .pulse-dot {
-      background-color: #fbbf24;
-      box-shadow: 0 0 8px #fbbf24;
-    }
-
-    .status-panic .pulse-dot {
-      background-color: #ef4444;
-      box-shadow: 0 0 10px #ef4444;
-      animation: fast-blink 0.45s infinite;
-    }
-
-    @keyframes pulse {
-      0%, 100% { opacity: 0.45; }
-      50% { opacity: 1; }
-    }
-
-    @keyframes fast-blink {
-      0%, 100% { opacity: 0.25; }
-      50% { opacity: 1; }
-    }
-
-    .timer-pill {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 5px 11px;
-      border-radius: 6px;
-      font-weight: 900;
-      font-size: 13px;
-      font-variant-numeric: tabular-nums;
-      background: rgba(34, 211, 238, 0.14);
-      border: 1px solid rgba(34, 211, 238, 0.45);
-      color: #67e8f9;
-      white-space: nowrap;
-    }
-
-    .timer-pill.sweat {
-      background: rgba(245, 158, 11, 0.22);
-      border-color: var(--accent-amber);
-      color: #fde68a;
-    }
-
-    .timer-pill.panic {
-      background: rgba(239, 68, 68, 0.28);
-      border-color: var(--accent-red);
-      color: #fecaca;
-    }
-
-    .timer-pill.done {
-      background: rgba(16, 185, 129, 0.22);
-      border-color: var(--accent-green);
-      color: #a7f3d0;
-    }
-
-    .progress-counter {
-      font-size: 12px;
-      font-weight: 800;
-      color: #e2e8f0;
-      background: rgba(255, 255, 255, 0.08);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      padding: 5px 10px;
-      border-radius: 6px;
-      white-space: nowrap;
-    }
-
-    .progress-track {
-      width: 100%;
-      height: 7px;
-      background: rgba(255, 255, 255, 0.1);
-      border-radius: 999px;
-      overflow: hidden;
-      margin-bottom: 10px;
-    }
-
-    .progress-fill {
-      height: 100%;
-      width: 0%;
-      background: linear-gradient(90deg, #22d3ee, #10b981);
-      border-radius: 999px;
-      transition: width 0.35s ease, background 0.3s ease;
-    }
-
-    .progress-fill.sweat {
-      background: linear-gradient(90deg, #f59e0b, #fbbf24);
-    }
-
-    .progress-fill.panic {
-      background: linear-gradient(90deg, #ef4444, #f97316);
-    }
-
-    /* ==================== COMPLETION CELEBRATION BANNER ==================== */
-    .celebration-banner {
-      display: none;
-      align-items: center;
-      justify-content: center;
-      gap: 10px;
+    .btn {
+      background: #10b981;
+      color: #04130d;
+      border: none;
+      border-radius: 8px;
       padding: 10px 14px;
-      margin-bottom: 10px;
-      border-radius: 8px;
-      background: linear-gradient(90deg, rgba(16, 185, 129, 0.28), rgba(34, 211, 238, 0.24), rgba(16, 185, 129, 0.28));
-      border: 1px solid #34d399;
-      color: #ffffff;
-      font-weight: 900;
-      font-size: 15px;
-      letter-spacing: 0.6px;
-      text-transform: uppercase;
-      box-shadow: 0 0 20px rgba(16, 185, 129, 0.35);
-      animation: item-pop 0.45s ease;
+      font-weight: 800;
+      cursor: pointer;
+      margin-right: 8px;
+      margin-top: 8px;
     }
-
-    .celebration-banner.active {
+    .btn.warn { background: #f59e0b; color: #1a1000; }
+    .row {
       display: flex;
-    }
-
-    /* ==================== CHECKLIST ROWS & DELIVERY PILLS ==================== */
-    .shop-checklist {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-      max-height: 460px;
-      overflow-y: auto;
-    }
-
-    body.control-mode .shop-checklist {
-      max-height: none;
-      overflow-y: visible;
-    }
-
-    .shop-row {
-      display: flex;
-      align-items: center;
       justify-content: space-between;
-      gap: 10px;
-      padding: 8px 12px;
+      align-items: center;
+      padding: 8px 10px;
+      margin-top: 6px;
       border-radius: 8px;
-      background: rgba(255, 255, 255, 0.06);
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      transition: all 0.25s ease;
-      animation: item-pop 0.3s ease;
+      background: rgba(255, 255, 255, 0.07);
     }
-
-    body.control-mode .shop-row-main {
-      cursor: pointer;
-    }
-
-    .shop-row.is-checked {
-      background: rgba(16, 185, 129, 0.12);
-      border-color: rgba(16, 185, 129, 0.35);
-      opacity: 0.72;
-    }
-
-    .shop-row.is-checked .shop-item-name {
-      text-decoration: line-through;
-      color: #a7f3d0;
-    }
-
-    .shop-row.is-subbed {
-      background: rgba(245, 158, 11, 0.14);
-      border-color: rgba(245, 158, 11, 0.45);
-    }
-
-    .shop-row.is-dropped {
-      background: rgba(239, 68, 68, 0.14);
-      border-color: rgba(239, 68, 68, 0.45);
-      opacity: 0.68;
-    }
-
-    .shop-row.is-dropped .shop-item-name {
-      text-decoration: line-through;
-      color: #fca5a5;
-    }
-
-    .shop-row-main {
-      display: flex;
-      align-items: center;
-      gap: 9px;
-      min-width: 0;
-      flex: 1;
-    }
-
-    .shop-idx {
-      font-size: 11px;
-      font-weight: 800;
-      color: var(--text-muted);
-      min-width: 20px;
-    }
-
-    .shop-state-icon {
-      font-size: 16px;
-      flex-shrink: 0;
-    }
-
-    .shop-item-text-wrap {
-      display: flex;
-      flex-direction: column;
-      min-width: 0;
-    }
-
-    .shop-item-name {
-      font-size: 14px;
-      font-weight: 700;
-      color: #ffffff;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .shop-sub-detail {
-      font-size: 11px;
-      font-weight: 800;
-      color: #fbbf24;
-      margin-top: 2px;
-    }
-
-    .shop-drop-detail {
-      font-size: 11px;
-      font-weight: 800;
-      color: #f87171;
-      margin-top: 2px;
-    }
-
-    /* Action buttons visible only in ?control=1 */
-    .shop-row-actions {
-      display: none;
-      align-items: center;
-      gap: 6px;
-      flex-shrink: 0;
-    }
-
-    body.control-mode .shop-row-actions {
-      display: flex;
-    }
-
-    .act-btn {
-      appearance: none;
-      border: 1px solid rgba(255, 255, 255, 0.18);
-      background: rgba(255, 255, 255, 0.08);
-      color: #ffffff;
-      font-size: 12px;
-      font-weight: 800;
-      padding: 7px 10px;
-      border-radius: 8px;
-      cursor: pointer;
-    }
-
-    .act-btn:active {
-      transform: scale(0.95);
-    }
-
-    .act-btn.check {
-      background: rgba(16, 185, 129, 0.22);
-      border-color: rgba(16, 185, 129, 0.6);
-      color: #6ee7b7;
-    }
-
-    .act-btn.sub {
-      background: rgba(245, 158, 11, 0.22);
-      border-color: rgba(245, 158, 11, 0.6);
-      color: #fcd34d;
-    }
-
-    .act-btn.drop {
-      background: rgba(239, 68, 68, 0.22);
-      border-color: rgba(239, 68, 68, 0.6);
-      color: #fca5a5;
-    }
-
-    /* Compact Horizontal Delivery Mode */
-    .items-list {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 6px;
-      font-size: 13px;
-      font-weight: 600;
-      color: #f1f5f9;
-      align-items: center;
-    }
-
-    .item-badge {
-      background: rgba(255, 255, 255, 0.08);
-      padding: 5px 10px;
-      border-radius: 5px;
-      border: 1px solid rgba(255, 255, 255, 0.1);
-      white-space: nowrap;
-      line-height: 1.3;
-    }
-
-    .metric-badge {
-      background: rgba(0, 0, 0, 0.35);
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      padding: 5px 10px;
-      border-radius: 5px;
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      font-size: 12px;
-      white-space: nowrap;
-    }
-
-    .metric-label {
-      color: var(--text-muted);
-      font-weight: 800;
-      font-size: 10px;
-      letter-spacing: 0.5px;
-    }
-
-    .metric-val {
-      color: #ffffff;
-      font-weight: 900;
-    }
+    .row.done { opacity: 0.6; text-decoration: line-through; }
+    .hdr { display: flex; justify-content: space-between; font-weight: 800; }
   </style>
 </head>
 <body>
-  <canvas id="confetti-canvas"></canvas>
+  <div id="remote" class="panel" style="display:none;">
+    <div style="font-weight:900; color:#22d3ee;">SHOP REMOTE</div>
+    <button class="btn" onclick="loadSample()">Load Sample Shop</button>
+    <button class="btn warn" onclick="addTwoMin()">+2m Timer</button>
+  </div>
 
-  <div id="widget-container">
-    <!-- iPhone Remote Panel (only displayed when ?control=1) -->
-    <div id="remote-panel" class="remote-panel">
-      <div class="remote-header">
-        <span class="remote-title">🛒 Papa Gigs Shop Remote</span>
-        <span id="sync-pill" class="remote-sync-pill">● LIVE</span>
-      </div>
-
-      <div class="remote-btn-row three-col">
-        <button class="r-btn cyan" onclick="sendShopAction('add_time', { seconds: 120 })">+2m Timer</button>
-        <button class="r-btn amber" onclick="sendShopAction('reset_timer')">Reset Clock</button>
-        <button class="r-btn red" onclick="sendShopAction('clear_shop')">Clear Shop</button>
-      </div>
-
-      <div class="remote-btn-row">
-        <button class="r-btn green" onclick="startDemoShop()">🧪 Test Shop & Panic</button>
-        <button class="r-btn cyan" onclick="triggerConfettiBurst(110); showCompletionBanner('🎉 TEST COMPLETE — WE\'RE ROLLIN\'!');">🎉 Test Confetti</button>
-      </div>
-
-      <form class="add-item-form" onsubmit="handleAddItemSubmit(event)">
-        <input id="new-item-input" class="add-item-input" type="text" placeholder="Add item mid-shop (e.g., 2x Bananas)..." />
-        <button class="r-btn green" type="submit">+ Add</button>
-      </form>
+  <div id="card" class="panel">
+    <div class="hdr">
+      <span id="status-lbl">🛒 SHOPPING</span>
+      <span id="timer-lbl">⏱️ 00:00</span>
     </div>
-
-    <!-- Main Subdock Overlay / Checklist Card -->
-    <div id="items-subdock" class="subdock-container hidden">
-      <div id="celebration-banner" class="celebration-banner">
-        <span>🎉</span>
-        <span id="celebration-text">CART FULL — WE'RE ROLLIN'!</span>
-        <span>🛒</span>
-      </div>
-      <div id="items-list" class="items-list"></div>
-    </div>
+    <div id="rows"></div>
   </div>
 
   <script>
-    const RENDER_BASE_URL = 'https://torque-receiver.onrender.com';
-    const DROPBOX_ITEMS_URL = 'https://dl.dropboxusercontent.com/scl/fi/mtldjc6pvwvqs6fp11mf5/current_items.json?rlkey=19rq8pn8wcodjidypmvu82kis&raw=1';
-    const DROPBOX_STATUS_URL = 'https://dl.dropboxusercontent.com/scl/fi/vvqpb20xwxruxsvij1hv9/status.txt?rlkey=q17r1pyyy2qxt80zfrci0tsyn&raw=1';
-
-    const urlParams = new URLSearchParams(window.location.search);
-    const IS_CONTROL_MODE = urlParams.get('control') === '1';
-    const CONTROL_KEY = urlParams.get('key') || '';
-
-    if (IS_CONTROL_MODE) {
+    const RENDER_URL = 'https://torque-receiver.onrender.com';
+    const isCtrl = new URLSearchParams(location.search).get('control') === '1';
+    if (isCtrl) {
       document.body.classList.add('control-mode');
+      document.getElementById('remote').style.display = 'block';
     }
 
-    let latestShopData = null;
-    let lastRenderedAt = 0;
-    let wasAllResolved = false;
-    let reachedPanicDuringShop = false;
-    let lastShopSessionKey = '';
+    let state = { items: [], startedAt: Date.now(), bonusSec: 0 };
 
-    // ==================== EMOJI MAPPER ====================
-    function getEmojiForItem(itemStr) {
-      const name = String(itemStr || '').toLowerCase();
+    function render(data) {
+      if (!data) return;
+      const list = Array.isArray(data.shopEntries) && data.shopEntries.length
+        ? data.shopEntries
+        : (Array.isArray(data.items) ? data.items.map((x, i) => typeof x === 'string' ? { id: 'i' + i, name: x, status: 'pending' } : x) : []);
 
-      if (name.includes('taco')) return '🌮';
-      if (name.includes('burrito')) return '🌯';
-      if (name.includes('crunchwrap') || name.includes('quesadilla') || name.includes('nacho') || name.includes('encheritto')) return '🌮';
-      if (name.includes('pinto') || name.includes('bean') || name.includes('rice')) return '🫘';
+      state.items = list;
+      if (data.shopStartedAt) state.startedAt = Number(data.shopStartedAt);
+      if (data.shopBonusSeconds) state.bonusSec = Number(data.shopBonusSeconds);
 
-      if (name.includes('coke') || name.includes('pepsi') || name.includes('soda') || name.includes('pop') || name.includes('cola')) return '🥤';
-      if (name.includes('baja') || name.includes('drink') || name.includes('sprite') || name.includes('dew') || name.includes('fountain')) return '🥤';
-      if (name.includes('water')) return '💧';
-      if (name.includes('juice') || name.includes('lemonade')) return '🧃';
-      if (name.includes('coffee') || name.includes('latte') || name.includes('espresso')) return '☕';
-      if (name.includes('tea')) return '🍵';
-      if (name.includes('energy') || name.includes('red bull') || name.includes('monster')) return '⚡';
-      if (name.includes('beer') || name.includes('alcohol') || name.includes('wine') || name.includes('margarita')) return '🍺';
-
-      if (name.includes('banana')) return '🍌';
-      if (name.includes('apple')) return '🍎';
-      if (name.includes('berry') || name.includes('strawberr') || name.includes('blueberr')) return '🍓';
-      if (name.includes('orange') || name.includes('citrus')) return '🍊';
-      if (name.includes('lemon') || name.includes('lime')) return '🍋';
-      if (name.includes('grape')) return '🍇';
-      if (name.includes('avocado') || name.includes('guac')) return '🥑';
-      if (name.includes('tomato')) return '🍅';
-      if (name.includes('potato') || name.includes('fries')) return '🥔';
-      if (name.includes('onion') || name.includes('garlic')) return '🧅';
-      if (name.includes('salad') || name.includes('lettuce') || name.includes('spinach')) return '🥗';
-
-      if (name.includes('milk')) return '🥛';
-      if (name.includes('cheese')) return '🧀';
-      if (name.includes('egg')) return '🥚';
-      if (name.includes('butter') || name.includes('cream')) return '🧈';
-      if (name.includes('yogurt')) return '🍦';
-
-      if (name.includes('bread') || name.includes('bun') || name.includes('toast')) return '🍞';
-      if (name.includes('cinnamon') || name.includes('crisp') || name.includes('churro') || name.includes('donut') || name.includes('pastry')) return '🍩';
-      if (name.includes('cookie') || name.includes('biscuit')) return '🍪';
-      if (name.includes('cake') || name.includes('pie')) return '🍰';
-      if (name.includes('ice cream')) return '🍨';
-      if (name.includes('chip') || name.includes('dorito') || name.includes('cheeto')) return '🍟';
-      if (name.includes('candy') || name.includes('chocolate') || name.includes('sweet')) return '🍬';
-
-      if (name.includes('burger')) return '🍔';
-      if (name.includes('pizza')) return '🍕';
-      if (name.includes('chicken') || name.includes('wing') || name.includes('tender') || name.includes('nugget')) return '🍗';
-      if (name.includes('beef') || name.includes('steak') || name.includes('meat')) return '🥩';
-      if (name.includes('bacon') || name.includes('pork') || name.includes('sausage')) return '🥓';
-      if (name.includes('sushi') || name.includes('fish') || name.includes('seafood') || name.includes('shrimp')) return '🍣';
-      if (name.includes('noodle') || name.includes('pasta') || name.includes('ramen') || name.includes('spaghetti')) return '🍝';
-      if (name.includes('sandwich') || name.includes('sub')) return '🥪';
-
-      if (name.includes('paper') || name.includes('towel') || name.includes('tissue')) return '🧻';
-      if (name.includes('soap') || name.includes('detergent') || name.includes('clean')) return '🧼';
-      if (name.includes('dog') || name.includes('cat') || name.includes('pet') || name.includes('litter')) return '🐾';
-
-      return '🛍️';
-    }
-
-    function escapeHtml(str) {
-      return String(str || '')
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;');
-    }
-
-    function formatDuration(totalSeconds) {
-      const sec = Math.max(0, Math.floor(totalSeconds));
-      const mins = Math.floor(sec / 60);
-      const rem = sec % 60;
-      return `${String(mins).padStart(2, '0')}:${String(rem).padStart(2, '0')}`;
-    }
-
-    // ==================== CONFETTI ENGINE ====================
-    const confettiCanvas = document.getElementById('confetti-canvas');
-    const confettiCtx = confettiCanvas.getContext('2d');
-    let confettiParticles = [];
-    let confettiAnimId = null;
-
-    function resizeConfetti() {
-      confettiCanvas.width = window.innerWidth;
-      confettiCanvas.height = window.innerHeight;
-    }
-    window.addEventListener('resize', resizeConfetti);
-    resizeConfetti();
-
-    function triggerConfettiBurst(count = 130) {
-      const colors = ['#10b981', '#22d3ee', '#f59e0b', '#ef4444', '#a78bfa', '#ffffff'];
-      for (let i = 0; i < count; i++) {
-        confettiParticles.push({
-          x: window.innerWidth * (0.2 + Math.random() * 0.6),
-          y: window.innerHeight * 0.35 + (Math.random() - 0.5) * 80,
-          vx: (Math.random() - 0.5) * 12,
-          vy: -6 - Math.random() * 9,
-          size: 6 + Math.random() * 7,
-          color: colors[Math.floor(Math.random() * colors.length)],
-          rot: Math.random() * Math.PI * 2,
-          vRot: (Math.random() - 0.5) * 0.25,
-          life: 1
-        });
-      }
-      if (!confettiAnimId) {
-        animateConfetti();
-      }
-    }
-
-    function animateConfetti() {
-      confettiCtx.clearRect(0, 0, confettiCanvas.width, confettiCanvas.height);
-      confettiParticles.forEach(p => {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.vy += 0.28;
-        p.vx *= 0.99;
-        p.rot += p.vRot;
-        p.life -= 0.008;
-
-        confettiCtx.save();
-        confettiCtx.translate(p.x, p.y);
-        confettiCtx.rotate(p.rot);
-        confettiCtx.globalAlpha = Math.max(0, p.life);
-        confettiCtx.fillStyle = p.color;
-        confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
-        confettiCtx.restore();
-      });
-
-      confettiParticles = confettiParticles.filter(p => p.life > 0 && p.y < confettiCanvas.height + 40);
-      if (confettiParticles.length > 0) {
-        confettiAnimId = requestAnimationFrame(animateConfetti);
-      } else {
-        confettiAnimId = null;
-      }
-    }
-
-    function showCompletionBanner(msg) {
-      const banner = document.getElementById('celebration-banner');
-      const textEl = document.getElementById('celebration-text');
-      if (banner && textEl) {
-        textEl.textContent = msg || "CART FULL — WE'RE ROLLIN'!";
-        banner.classList.add('active');
-      }
-    }
-
-    function hideCompletionBanner() {
-      const banner = document.getElementById('celebration-banner');
-      if (banner) banner.classList.remove('active');
-    }
-
-    // ==================== NORMALIZE SHOP ENTRIES ====================
-    function getNormalizedEntries(data) {
-      if (!data || typeof data !== 'object') return [];
-      if (Array.isArray(data.shopEntries) && data.shopEntries.length > 0) {
-        return data.shopEntries.map((e, idx) => ({
-          id: e.id || `idx_${idx}`,
-          name: String(e.name || '').trim(),
-          status: ['pending', 'checked', 'subbed', 'dropped'].includes(e.status) ? e.status : 'pending',
-          subName: e.subName ? String(e.subName).trim() : null
-        })).filter(e => e.name);
-      }
-      if (Array.isArray(data.items)) {
-        return data.items.map((item, idx) => {
-          if (typeof item === 'string') {
-            return { id: `idx_${idx}`, name: item.trim(), status: 'pending', subName: null };
-          }
-          return {
-            id: item.id || `idx_${idx}`,
-            name: String(item.name || '').trim(),
-            status: ['pending', 'checked', 'subbed', 'dropped'].includes(item.status) ? item.status : 'pending',
-            subName: item.subName ? String(item.subName).trim() : null
-          };
-        }).filter(e => e.name);
-      }
-      return [];
-    }
-
-    // ==================== RENDER WIDGET ====================
-    function updateItemsSubdock(data) {
-      const container = document.getElementById('items-subdock');
-      const itemsList = document.getElementById('items-list');
-      if (!container || !itemsList || !data) return;
-
-      const incomingStamp = Number(data.updatedAt || data.shopStartedAt || 0);
-      if (incomingStamp > 0 && incomingStamp < lastRenderedAt - 500) {
+      const rowsEl = document.getElementById('rows');
+      if (!list.length) {
+        rowsEl.innerHTML = '<div style="margin-top:8px;color:#94a3b8;font-size:13px;">Waiting for items... (Click Load Sample Shop)</div>';
         return;
       }
-      if (incomingStamp > lastRenderedAt) {
-        lastRenderedAt = incomingStamp;
-      }
 
-      latestShopData = data;
-      const entries = getNormalizedEntries(data);
-      const statusText = String(data.status || 'DELIVERING
+      rowsEl.innerHTML = list.map((it, idx) => {
+        const done = it.status === 'checked';
+        return `<div class="row ${done ? 'done' : ''}">
+          <span>${done ? '✅' : '⬜'} ${it.name}</span>
+          ${isCtrl ? `<button class="btn" style="margin:0;padding:6px 10px;" onclick="toggleItem(${idx})">${done ? 'Undo' : 'Got It'}</button>` : ''}
+        </div>`;
+      }).join('');
+    }
+
+    async function toggleItem(idx) {
+      const it = state.items[idx];
+      if (!it) return;
+      const action = it.status === 'checked' ? 'uncheck' : 'check';
+      it.status = action === 'check' ? 'checked' : 'pending';
+      render({ shopEntries: state.items, shopStartedAt: state.startedAt, shopBonusSeconds: state.bonusSec });
+      try {
+        await fetch(`${RENDER_URL}/api/shop/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, id: it.id, index: idx })
+        });
+      } catch (e) {}
+    }
+
+    function loadSample() {
+      state.startedAt = Date.now() - 30000;
+      state.bonusSec = 0;
+      render({
+        shopEntries: [
+          { id: '1', name: 'Bananas', status: 'pending' },
+          { id: '2', name: 'Whole Milk', status: 'pending' },
+          { id: '3', name: 'Eggs', status: 'pending' }
+        ],
+        shopStartedAt: state.startedAt
+      });
+    }
+
+    function addTwoMin() {
+      state.bonusSec += 120;
+    }
+
+    setInterval(() => {
+      const sec = Math.max(0, Math.floor((Date.now() - state.startedAt) / 1000));
+      const m = String(Math.floor(sec / 60)).padStart(2, '0');
+      const s = String(sec % 60).padStart(2, '0');
+      const par = Math.max(120, (state.items.length || 1) * 60 + state.bonusSec);
+      const lbl = document.getElementById('timer-lbl');
+      const card = document.getElementById('card');
+      lbl.textContent = `⏱️ ${m}:${s}`;
+      if (sec >= par) {
+        lbl.style.color = '#ef4444';
+        card.style.borderColor = '#ef4444';
+      } else if (sec >= par * 0.75) {
+        lbl.style.color = '#f59e0b';
+        card.style.borderColor = '#f59e0b';
+      } else {
+        lbl.style.color = '#22d3ee';
+        card.style.borderColor = 'rgba(255,255,255,0.16)';
+      }
+    }, 1000);
+
+    async function poll() {
+      try {
+        const r = await fetch(`${RENDER_URL}/api/current-items?t=${Date.now()}`, { cache: 'no-store' });
+        if (r.ok) {
+          const d = await r.json();
+          if ((d.shopEntries && d.shopEntries.length) || (d.items && d.items.length)) render(d);
+        }
+      } catch (e) {}
+    }
+
+    render({ shopEntries: [] });
+    poll();
+    setInterval(poll, 3000);
+  </script>
+</body>
+</html>
