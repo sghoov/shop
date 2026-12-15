@@ -81,7 +81,6 @@
       80% { transform: translate(2px, 1px) rotate(0.2deg); }
     }
 
-    /* Remote Panel (?control=1) */
     #remote {
       display: none;
       background: var(--bg-panel);
@@ -206,7 +205,6 @@
       border-color: var(--accent-cyan);
     }
 
-    /* Card Header, Progress & Banner */
     .hdr {
       display: flex;
       justify-content: space-between;
@@ -315,7 +313,6 @@
       display: flex;
     }
 
-    /* Checklist Rows */
     .row {
       display: flex;
       justify-content: space-between;
@@ -468,7 +465,6 @@
       if (b) b.classList.remove('show');
     }
 
-    // Confetti
     const canvas = document.getElementById('confetti-canvas');
     const ctx = canvas.getContext('2d');
     let particles = [];
@@ -510,4 +506,227 @@
         p.life -= 0.008;
         ctx.save();
         ctx.translate(p.x, p.y);
-        ctx.
+        ctx.rotate(p.rot);
+        ctx.globalAlpha = Math.max(0, p.life);
+        ctx.fillStyle = p.color;
+        ctx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.65);
+        ctx.restore();
+      });
+      particles = particles.filter(p => p.life > 0 && p.y < canvas.height + 30);
+      if (particles.length) {
+        animId = requestAnimationFrame(runConfetti);
+      } else {
+        animId = null;
+      }
+    }
+
+    function extractList(data) {
+      if (!data) return [];
+      if (Array.isArray(data.shopEntries) && data.shopEntries.length) {
+        return data.shopEntries.map((x, i) => typeof x === 'string' ? { id: 'i' + i, name: x, status: 'pending' } : x);
+      }
+      if (Array.isArray(data.items) && data.items.length) {
+        return data.items.map((x, i) => typeof x === 'string' ? { id: 'i' + i, name: x, status: 'pending' } : x);
+      }
+      return [];
+    }
+
+    function updateProgress() {
+      const total = state.items.length;
+      const done = state.items.filter(i => i.status === 'checked').length;
+      const pct = total > 0 ? Math.round((done / total) * 100) : 0;
+      const countLbl = document.getElementById('count-lbl');
+      const fill = document.getElementById('progress-fill');
+      if (countLbl) countLbl.textContent = `${done}/${total} (${pct}%)`;
+      if (fill) fill.style.width = `${pct}%`;
+
+      if (total > 0 && done === total && !state.checkedOut) {
+        triggerConfettiBurst(120);
+        showBanner("🎉 CART FULL — WE'RE ROLLIN'!");
+      } else if (!state.checkedOut) {
+        hideBanner();
+      }
+    }
+
+    function render(data, forceEmpty = false) {
+      const list = extractList(data);
+      if (list.length > 0) {
+        state.items = list;
+        if (data.shopStartedAt) state.startedAt = Number(data.shopStartedAt);
+        if (data.shopBonusSeconds !== undefined) state.bonusSec = Number(data.shopBonusSeconds);
+      } else if (forceEmpty) {
+        state.items = [];
+      }
+
+      updateProgress();
+      const rowsEl = document.getElementById('rows');
+      if (!state.items.length) {
+        rowsEl.innerHTML = '<div class="empty-msg">Waiting for items... Tap Sample to test.</div>';
+        return;
+      }
+
+      rowsEl.innerHTML = state.items.map((it, idx) => {
+        const done = it.status === 'checked';
+        const emoji = getEmoji(it.name);
+        return `
+          <div class="row ${done ? 'done' : ''}">
+            <div class="item-left" onclick="if (document.body.classList.contains('control-mode')) toggleItem(${idx})">
+              <span>${done ? '✅' : '⬜'}</span>
+              <span class="item-name">${emoji} ${escapeHtml(it.name)}</span>
+            </div>
+            ${isCtrl ? `<button class="btn green" style="padding:6px 10px;" onclick="toggleItem(${idx})">${done ? 'Undo' : 'Got It'}</button>` : ''}
+          </div>
+        `;
+      }).join('');
+    }
+
+    async function postAction(action, extra = {}) {
+      const sync = document.getElementById('sync-badge');
+      try {
+        const r = await fetch(`${RENDER_URL}/api/shop/action`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ action, ...extra })
+        });
+        if (r.ok && sync) {
+          sync.textContent = '● SYNCED';
+          sync.classList.remove('warn');
+        }
+      } catch (e) {
+        if (sync) {
+          sync.textContent = '● LOCAL';
+          sync.classList.add('warn');
+        }
+      }
+    }
+
+    async function toggleItem(idx) {
+      const it = state.items[idx];
+      if (!it) return;
+      const action = it.status === 'checked' ? 'uncheck' : 'check';
+      it.status = action === 'check' ? 'checked' : 'pending';
+      state.hasActiveLocalShop = true;
+      render({ shopEntries: state.items, shopStartedAt: state.startedAt, shopBonusSeconds: state.bonusSec });
+      await postAction(action, { id: it.id, index: idx });
+    }
+
+    function loadSample() {
+      state.startedAt = Date.now() - 30000;
+      state.bonusSec = 0;
+      state.checkedOut = false;
+      state.finalSeconds = null;
+      state.hasActiveLocalShop = true;
+      hideBanner();
+      render({
+        shopEntries: [
+          { id: '1', name: 'Organic Bananas', status: 'pending' },
+          { id: '2', name: 'Whole Milk Half Gallon', status: 'pending' },
+          { id: '3', name: 'Large Brown Eggs 12ct', status: 'pending' },
+          { id: '4', name: 'Sourdough Loaf', status: 'pending' }
+        ],
+        shopStartedAt: state.startedAt,
+        shopBonusSeconds: 0
+      });
+    }
+
+    function addTwoMin() {
+      state.bonusSec += 120;
+    }
+
+    function triggerPanicTest() {
+      state.checkedOut = false;
+      state.finalSeconds = null;
+      const par = Math.max(120, (state.items.length || 3) * 60 + state.bonusSec);
+      state.startedAt = Date.now() - (par + 15) * 1000;
+    }
+
+    async function markCheckedOut() {
+      const elapsed = Math.max(0, Math.floor((Date.now() - state.startedAt) / 1000));
+      state.checkedOut = true;
+      state.finalSeconds = elapsed;
+      state.hasActiveLocalShop = true;
+      triggerConfettiBurst(100);
+      showBanner(`🏁 CHECKED OUT IN ${formatClock(elapsed)} — WE'RE ROLLIN'!`);
+      await postAction('checked_out', { elapsedSeconds: elapsed });
+    }
+
+    function clearLocalShop() {
+      state.hasActiveLocalShop = false;
+      state.checkedOut = false;
+      state.finalSeconds = null;
+      hideBanner();
+      render({ shopEntries: [] }, true);
+    }
+
+    function addCustomItem(ev) {
+      ev.preventDefault();
+      const input = document.getElementById('custom-item');
+      if (!input) return;
+      const val = input.value.trim();
+      if (!val) return;
+      input.value = '';
+      state.checkedOut = false;
+      state.finalSeconds = null;
+      state.hasActiveLocalShop = true;
+      state.items.push({ id: 'c_' + Date.now(), name: val, status: 'pending' });
+      render({ shopEntries: state.items, shopStartedAt: state.startedAt, shopBonusSeconds: state.bonusSec });
+      postAction('add', { newItemName: val });
+    }
+
+    setInterval(() => {
+      const sec = state.checkedOut && state.finalSeconds !== null
+        ? state.finalSeconds
+        : Math.max(0, Math.floor((Date.now() - state.startedAt) / 1000));
+      const par = Math.max(120, (state.items.length || 1) * 60 + state.bonusSec);
+
+      const lbl = document.getElementById('timer-lbl');
+      const card = document.getElementById('card');
+      const statusLbl = document.getElementById('status-lbl');
+
+      lbl.textContent = `⏱️ ${formatClock(sec)}`;
+      card.classList.remove('sweat', 'panic', 'checked-out');
+      statusLbl.classList.remove('sweat', 'panic', 'checked-out');
+
+      if (state.checkedOut) {
+        card.classList.add('checked-out');
+        statusLbl.classList.add('checked-out');
+        statusLbl.textContent = '🏁 CHECKED OUT';
+        lbl.style.color = '#34d399';
+      } else if (sec >= par) {
+        card.classList.add('panic');
+        statusLbl.classList.add('panic');
+        statusLbl.textContent = '🚨 PANIC MODE';
+        lbl.style.color = '#ef4444';
+      } else if (sec >= par * 0.75) {
+        card.classList.add('sweat');
+        statusLbl.classList.add('sweat');
+        statusLbl.textContent = '😅 HURRY UP';
+        lbl.style.color = '#f59e0b';
+      } else {
+        statusLbl.textContent = '🛒 SHOPPING';
+        lbl.style.color = '#22d3ee';
+      }
+    }, 1000);
+
+    async function poll() {
+      try {
+        const r = await fetch(`${RENDER_URL}/api/current-items?t=${Date.now()}`, { cache: 'no-store' });
+        if (r.ok) {
+          const d = await r.json();
+          const serverItems = extractList(d);
+          if (serverItems.length > 0) {
+            state.hasActiveLocalShop = false;
+            render(d);
+          } else if (!state.hasActiveLocalShop && state.items.length === 0) {
+            render(d);
+          }
+        }
+      } catch (e) {}
+    }
+
+    render({ shopEntries: [] });
+    poll();
+    setInterval(poll, 3000);
+  </script>
+</body>
+</html>
