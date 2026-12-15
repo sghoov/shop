@@ -81,6 +81,7 @@
       80% { transform: translate(2px, 1px) rotate(0.2deg); }
     }
 
+    /* Remote Panel (?control=1) */
     #remote {
       display: none;
       background: var(--bg-panel);
@@ -346,7 +347,7 @@
 
   <div id="card" class="panel">
     <div class="status-bar">
-      <span id="status-lbl" class="status-text">Shopping 0 of 0 shopped</span>
+      <span id="status-lbl" class="status-text">Ready to shop</span>
       <span id="timer-lbl" class="timer-pill">⏱️ 00:00</span>
     </div>
     <div class="progress-bar">
@@ -372,8 +373,13 @@
       hasActiveLocalShop: false,
       checkedOut: false,
       finalSeconds: null,
-      celebratedCartFull: false
+      celebratedCartFull: false,
+      lastSignature: ''
     };
+
+    function listSignature(list) {
+      return (list || []).map(i => `${i.id || ''}:${i.name}:${i.status || 'pending'}`).join('|');
+    }
 
     function broadcastState() {
       const payload = {
@@ -405,6 +411,7 @@
       state.finalSeconds = payload.finalSeconds !== undefined && payload.finalSeconds !== null
         ? Number(payload.finalSeconds)
         : null;
+      state.lastSignature = listSignature(state.items);
       render({
         shopEntries: state.items,
         shopStartedAt: state.startedAt,
@@ -557,6 +564,8 @@
         statusLbl.textContent = 'Cart Full';
         statusLbl.classList.add('cart-full');
         card.classList.add('cart-full');
+      } else if (done === 0) {
+        statusLbl.textContent = 'Ready to shop';
       } else {
         statusLbl.textContent = `Shopping ${done} of ${total} shopped`;
       }
@@ -565,24 +574,40 @@
     function render(data, forceEmpty = false) {
       const list = extractList(data);
       if (list.length > 0) {
-        state.items = list;
-        if (data && data.shopStartedAt) state.startedAt = Number(data.shopStartedAt);
-        if (data && data.shopBonusSeconds !== undefined) state.bonusSec = Number(data.shopBonusSeconds);
-        const serverCheckedOut = Boolean(
+        const nextSig = listSignature(list);
+        const doneCount = list.filter(i => i.status === 'checked').length;
+        const explicitCheckedOut = Boolean(
           data && (
             data.checkedOut === true ||
             String(data.status || '').toUpperCase().includes('CHECKED') ||
             String(data.phase || '').toUpperCase().includes('CHECKED')
           )
         );
-        if (serverCheckedOut) {
+
+        // New list or brand-new unstarted shop resets checked-out unless explicitly checked out
+        if (nextSig !== state.lastSignature && doneCount === 0 && !explicitCheckedOut) {
+          state.checkedOut = false;
+          state.finalSeconds = null;
+          state.celebratedCartFull = false;
+        }
+
+        state.lastSignature = nextSig;
+        state.items = list;
+        if (data && data.shopStartedAt) state.startedAt = Number(data.shopStartedAt);
+        if (data && data.shopBonusSeconds !== undefined) state.bonusSec = Number(data.shopBonusSeconds);
+
+        if (explicitCheckedOut) {
           state.checkedOut = true;
           if (data.elapsedSeconds !== undefined && state.finalSeconds === null) {
             state.finalSeconds = Number(data.elapsedSeconds);
           }
+        } else if (data && data.checkedOut === false) {
+          state.checkedOut = false;
+          state.finalSeconds = null;
         }
       } else if (forceEmpty) {
         state.items = [];
+        state.lastSignature = '';
       }
 
       updateStatusBar();
@@ -647,6 +672,7 @@
       state.finalSeconds = null;
       state.celebratedCartFull = false;
       state.hasActiveLocalShop = true;
+      state.lastSignature = '';
       render({
         shopEntries: [
           { id: '1', name: 'Organic Bananas', status: 'pending' },
@@ -690,6 +716,7 @@
       state.checkedOut = false;
       state.finalSeconds = null;
       state.celebratedCartFull = false;
+      state.lastSignature = '';
       render({ shopEntries: [], checkedOut: false }, true);
       broadcastState();
     }
