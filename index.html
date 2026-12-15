@@ -35,6 +35,7 @@
       margin-top: 8px;
     }
     .btn.warn { background: #f59e0b; color: #1a1000; }
+    .btn.muted { background: #334155; color: #f8fafc; }
     .row {
       display: flex;
       justify-content: space-between;
@@ -53,6 +54,7 @@
     <div style="font-weight:900; color:#22d3ee;">SHOP REMOTE</div>
     <button class="btn" onclick="loadSample()">Load Sample Shop</button>
     <button class="btn warn" onclick="addTwoMin()">+2m Timer</button>
+    <button class="btn muted" onclick="clearLocalShop()">Clear</button>
   </div>
 
   <div id="card" class="panel">
@@ -71,25 +73,36 @@
       document.getElementById('remote').style.display = 'block';
     }
 
-    let state = { items: [], startedAt: Date.now(), bonusSec: 0 };
+    let state = { items: [], startedAt: Date.now(), bonusSec: 0, hasActiveLocalShop: false };
 
-    function render(data) {
-      if (!data) return;
-      const list = Array.isArray(data.shopEntries) && data.shopEntries.length
-        ? data.shopEntries
-        : (Array.isArray(data.items) ? data.items.map((x, i) => typeof x === 'string' ? { id: 'i' + i, name: x, status: 'pending' } : x) : []);
+    function extractList(data) {
+      if (!data) return [];
+      if (Array.isArray(data.shopEntries) && data.shopEntries.length) {
+        return data.shopEntries.map((x, i) => typeof x === 'string' ? { id: 'i' + i, name: x, status: 'pending' } : x);
+      }
+      if (Array.isArray(data.items) && data.items.length) {
+        return data.items.map((x, i) => typeof x === 'string' ? { id: 'i' + i, name: x, status: 'pending' } : x);
+      }
+      return [];
+    }
 
-      state.items = list;
-      if (data.shopStartedAt) state.startedAt = Number(data.shopStartedAt);
-      if (data.shopBonusSeconds) state.bonusSec = Number(data.shopBonusSeconds);
+    function render(data, forceEmpty = false) {
+      const list = extractList(data);
+      if (list.length > 0) {
+        state.items = list;
+        if (data.shopStartedAt) state.startedAt = Number(data.shopStartedAt);
+        if (data.shopBonusSeconds !== undefined) state.bonusSec = Number(data.shopBonusSeconds);
+      } else if (forceEmpty) {
+        state.items = [];
+      }
 
       const rowsEl = document.getElementById('rows');
-      if (!list.length) {
+      if (!state.items.length) {
         rowsEl.innerHTML = '<div style="margin-top:8px;color:#94a3b8;font-size:13px;">Waiting for items... (Click Load Sample Shop)</div>';
         return;
       }
 
-      rowsEl.innerHTML = list.map((it, idx) => {
+      rowsEl.innerHTML = state.items.map((it, idx) => {
         const done = it.status === 'checked';
         return `<div class="row ${done ? 'done' : ''}">
           <span>${done ? '✅' : '⬜'} ${it.name}</span>
@@ -103,6 +116,7 @@
       if (!it) return;
       const action = it.status === 'checked' ? 'uncheck' : 'check';
       it.status = action === 'check' ? 'checked' : 'pending';
+      state.hasActiveLocalShop = true;
       render({ shopEntries: state.items, shopStartedAt: state.startedAt, shopBonusSeconds: state.bonusSec });
       try {
         await fetch(`${RENDER_URL}/api/shop/action`, {
@@ -116,14 +130,21 @@
     function loadSample() {
       state.startedAt = Date.now() - 30000;
       state.bonusSec = 0;
+      state.hasActiveLocalShop = true;
       render({
         shopEntries: [
           { id: '1', name: 'Bananas', status: 'pending' },
           { id: '2', name: 'Whole Milk', status: 'pending' },
           { id: '3', name: 'Eggs', status: 'pending' }
         ],
-        shopStartedAt: state.startedAt
+        shopStartedAt: state.startedAt,
+        shopBonusSeconds: 0
       });
+    }
+
+    function clearLocalShop() {
+      state.hasActiveLocalShop = false;
+      render({ shopEntries: [] }, true);
     }
 
     function addTwoMin() {
@@ -155,7 +176,13 @@
         const r = await fetch(`${RENDER_URL}/api/current-items?t=${Date.now()}`, { cache: 'no-store' });
         if (r.ok) {
           const d = await r.json();
-          if ((d.shopEntries && d.shopEntries.length) || (d.items && d.items.length)) render(d);
+          const serverItems = extractList(d);
+          if (serverItems.length > 0) {
+            state.hasActiveLocalShop = false;
+            render(d);
+          } else if (!state.hasActiveLocalShop && state.items.length === 0) {
+            render(d);
+          }
         }
       } catch (e) {}
     }
