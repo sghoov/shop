@@ -2,65 +2,406 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Papa Gigs Shop HUD</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Papa Gigs — Live Shop HUD & Remote</title>
   <style>
-    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg-card: rgba(12, 14, 22, 0.94);
+      --bg-panel: #121520;
+      --border-subtle: rgba(255, 255, 255, 0.14);
+      --text-main: #f8fafc;
+      --text-muted: #94a3b8;
+      --accent-green: #10b981;
+      --accent-cyan: #22d3ee;
+      --accent-amber: #f59e0b;
+      --accent-red: #ef4444;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      -webkit-tap-highlight-color: transparent;
+    }
+
     body {
       background: transparent;
-      font-family: system-ui, -apple-system, sans-serif;
-      color: #f8fafc;
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, sans-serif;
+      color: var(--text-main);
       padding: 12px;
     }
+
     body.control-mode {
-      background: #070b14;
+      background: #07090f;
+      padding-bottom: 84px;
     }
+
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 999;
+    }
+
     .panel {
-      background: rgba(15, 23, 42, 0.94);
-      border: 1px solid rgba(255, 255, 255, 0.16);
-      border-radius: 12px;
+      background: var(--bg-card);
+      border: 1px solid var(--border-subtle);
+      border-radius: 14px;
       padding: 14px;
-      max-width: 540px;
+      max-width: 560px;
       margin: 0 auto 12px;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.55);
+      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
     }
+
+    .panel.sweat {
+      border-color: var(--accent-amber);
+      box-shadow: 0 0 22px rgba(245, 158, 11, 0.35), 0 10px 28px rgba(0, 0, 0, 0.6);
+    }
+
+    .panel.panic {
+      border-color: var(--accent-red);
+      box-shadow: 0 0 30px rgba(239, 68, 68, 0.55), 0 10px 28px rgba(0, 0, 0, 0.7);
+      animation: shake 0.55s infinite;
+    }
+
+    .panel.checked-out,
+    .panel.complete {
+      border-color: var(--accent-green);
+      box-shadow: 0 0 26px rgba(16, 185, 129, 0.4), 0 10px 28px rgba(0, 0, 0, 0.65);
+    }
+
+    @keyframes shake {
+      0%, 100% { transform: translate(0, 0) rotate(0deg); }
+      20% { transform: translate(-3px, 1px) rotate(-0.35deg); }
+      40% { transform: translate(3px, -1px) rotate(0.35deg); }
+      60% { transform: translate(-2px, -1px) rotate(-0.2deg); }
+      80% { transform: translate(2px, 1px) rotate(0.2deg); }
+    }
+
+    /* Remote Panel (?control=1) */
+    #remote {
+      display: none;
+      background: var(--bg-panel);
+    }
+
+    body.control-mode #remote {
+      display: block;
+    }
+
+    .remote-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 10px;
+      gap: 8px;
+    }
+
+    .remote-title {
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.7px;
+      text-transform: uppercase;
+      color: var(--accent-red);
+    }
+
+    .remote-title span {
+      color: var(--accent-cyan);
+    }
+
+    .sync-badge {
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 999px;
+      background: rgba(16, 185, 129, 0.15);
+      border: 1px solid rgba(16, 185, 129, 0.45);
+      color: #34d399;
+    }
+
+    .sync-badge.warn {
+      background: rgba(245, 158, 11, 0.16);
+      border-color: rgba(245, 158, 11, 0.5);
+      color: #fcd34d;
+    }
+
+    .btn-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+
+    .btn-grid.four {
+      grid-template-columns: repeat(4, 1fr);
+    }
+
     .btn {
-      background: #10b981;
-      color: #04130d;
-      border: none;
-      border-radius: 8px;
-      padding: 10px 14px;
+      appearance: none;
+      border: 1px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: #ffffff;
+      border-radius: 9px;
+      padding: 9px 10px;
+      font-size: 12px;
       font-weight: 800;
       cursor: pointer;
-      margin-right: 8px;
+      transition: transform 0.1s ease, opacity 0.15s ease;
+    }
+
+    .btn:active {
+      transform: scale(0.96);
+    }
+
+    .btn.green {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(16, 185, 129, 0.6);
+      color: #6ee7b7;
+    }
+
+    .btn.cyan {
+      background: rgba(34, 211, 238, 0.18);
+      border-color: rgba(34, 211, 238, 0.55);
+      color: #67e8f9;
+    }
+
+    .btn.amber {
+      background: rgba(245, 158, 11, 0.2);
+      border-color: rgba(245, 158, 11, 0.55);
+      color: #fcd34d;
+    }
+
+    .btn.red {
+      background: rgba(239, 68, 68, 0.2);
+      border-color: rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+    }
+
+    .btn.muted {
+      background: rgba(148, 163, 184, 0.14);
+      border-color: rgba(148, 163, 184, 0.35);
+      color: #cbd5e1;
+    }
+
+    .add-form {
+      display: flex;
+      gap: 8px;
       margin-top: 8px;
     }
-    .btn.warn { background: #f59e0b; color: #1a1000; }
-    .btn.muted { background: #334155; color: #f8fafc; }
+
+    .add-input {
+      flex: 1;
+      background: rgba(0, 0, 0, 0.45);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 9px;
+      padding: 9px 12px;
+      color: #ffffff;
+      font-size: 13px;
+      outline: none;
+    }
+
+    .add-input:focus {
+      border-color: var(--accent-cyan);
+    }
+
+    /* Card Header, Progress & Banner */
+    .hdr {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+    }
+
+    .hdr-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+      font-weight: 900;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: rgba(239, 68, 68, 0.2);
+      border: 1px solid rgba(239, 68, 68, 0.55);
+      color: #fca5a5;
+    }
+
+    .status-pill.checked-out,
+    .status-pill.complete {
+      background: rgba(16, 185, 129, 0.22);
+      border-color: rgba(16, 185, 129, 0.6);
+      color: #6ee7b7;
+    }
+
+    .status-pill.sweat {
+      background: rgba(245, 158, 11, 0.22);
+      border-color: rgba(245, 158, 11, 0.6);
+      color: #fde68a;
+    }
+
+    .status-pill.panic {
+      background: rgba(239, 68, 68, 0.3);
+      border-color: var(--accent-red);
+      color: #fecaca;
+    }
+
+    .count-pill {
+      font-size: 12px;
+      font-weight: 800;
+      padding: 5px 9px;
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      color: #e2e8f0;
+    }
+
+    .timer-pill {
+      font-size: 13px;
+      font-weight: 900;
+      font-variant-numeric: tabular-nums;
+      padding: 5px 10px;
+      border-radius: 7px;
+      background: rgba(34, 211, 238, 0.14);
+      border: 1px solid rgba(34, 211, 238, 0.45);
+      color: #67e8f9;
+    }
+
+    .progress-bar {
+      width: 100%;
+      height: 7px;
+      background: rgba(255, 255, 255, 0.1);
+      border-radius: 999px;
+      overflow: hidden;
+      margin-bottom: 10px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      width: 0%;
+      background: linear-gradient(90deg, #ef4444, #22d3ee, #10b981);
+      transition: width 0.3s ease;
+    }
+
+    .banner {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      padding: 9px 12px;
+      margin-bottom: 10px;
+      border-radius: 8px;
+      background: rgba(16, 185, 129, 0.22);
+      border: 1px solid #34d399;
+      color: #ecfdf5;
+      font-size: 13px;
+      font-weight: 900;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+    }
+
+    .banner.show {
+      display: flex;
+    }
+
+    /* Checklist Rows */
     .row {
       display: flex;
       justify-content: space-between;
       align-items: center;
-      padding: 8px 10px;
+      gap: 10px;
+      padding: 9px 11px;
       margin-top: 6px;
-      border-radius: 8px;
-      background: rgba(255, 255, 255, 0.07);
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.06);
+      border: 1px solid rgba(255, 255, 255, 0.1);
+      transition: opacity 0.2s ease, background 0.2s ease;
     }
-    .row.done { opacity: 0.6; text-decoration: line-through; }
-    .hdr { display: flex; justify-content: space-between; font-weight: 800; }
+
+    .row.done {
+      opacity: 0.62;
+      background: rgba(16, 185, 129, 0.12);
+      border-color: rgba(16, 185, 129, 0.35);
+    }
+
+    .row.done .item-name {
+      text-decoration: line-through;
+      color: #a7f3d0;
+    }
+
+    .item-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      cursor: pointer;
+    }
+
+    .item-name {
+      font-size: 14px;
+      font-weight: 700;
+      color: #ffffff;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .empty-msg {
+      margin-top: 8px;
+      color: var(--text-muted);
+      font-size: 13px;
+    }
   </style>
 </head>
 <body>
-  <div id="remote" class="panel" style="display:none;">
-    <div style="font-weight:900; color:#22d3ee;">SHOP REMOTE</div>
-    <button class="btn" onclick="loadSample()">Load Sample Shop</button>
-    <button class="btn warn" onclick="addTwoMin()">+2m Timer</button>
-    <button class="btn muted" onclick="clearLocalShop()">Clear</button>
+  <canvas id="confetti-canvas"></canvas>
+
+  <div id="remote" class="panel">
+    <div class="remote-top">
+      <div class="remote-title">PAPA GIGS <span>SHOP REMOTE</span></div>
+      <div id="sync-badge" class="sync-badge">● READY</div>
+    </div>
+
+    <div class="btn-grid four">
+      <button class="btn green" onclick="loadSample()">🧪 Sample</button>
+      <button class="btn cyan" onclick="addTwoMin()">+2m Clock</button>
+      <button class="btn amber" onclick="markCheckedOut()">🏁 Checked Out</button>
+      <button class="btn muted" onclick="clearLocalShop()">Clear</button>
+    </div>
+
+    <div class="btn-grid">
+      <button class="btn red" onclick="triggerPanicTest()">😱 Test Panic</button>
+      <button class="btn green" onclick="triggerConfettiBurst(130); showBanner('🎉 CART FULL — WE\'RE ROLLIN\'!');">🎉 Confetti Burst</button>
+    </div>
+
+    <form class="add-form" onsubmit="addCustomItem(event)">
+      <input id="custom-item" class="add-input" type="text" placeholder="Add item (e.g., 2x Avocados)..." />
+      <button class="btn green" type="submit">+ Add</button>
+    </form>
   </div>
 
   <div id="card" class="panel">
+    <div id="banner" class="banner">🎉 CART FULL — WE'RE ROLLIN'!</div>
     <div class="hdr">
-      <span id="status-lbl">🛒 SHOPPING</span>
-      <span id="timer-lbl">⏱️ 00:00</span>
+      <div class="hdr-left">
+        <span id="status-lbl" class="status-pill">🛒 SHOPPING</span>
+        <span id="count-lbl" class="count-pill">0/0</span>
+      </div>
+      <span id="timer-lbl" class="timer-pill">⏱️ 00:00</span>
+    </div>
+    <div class="progress-bar">
+      <div id="progress-fill" class="progress-fill"></div>
     </div>
     <div id="rows"></div>
   </div>
@@ -70,126 +411,103 @@
     const isCtrl = new URLSearchParams(location.search).get('control') === '1';
     if (isCtrl) {
       document.body.classList.add('control-mode');
-      document.getElementById('remote').style.display = 'block';
     }
 
-    let state = { items: [], startedAt: Date.now(), bonusSec: 0, hasActiveLocalShop: false };
+    let state = {
+      items: [],
+      startedAt: Date.now(),
+      bonusSec: 0,
+      hasActiveLocalShop: false,
+      checkedOut: false,
+      finalSeconds: null
+    };
 
-    function extractList(data) {
-      if (!data) return [];
-      if (Array.isArray(data.shopEntries) && data.shopEntries.length) {
-        return data.shopEntries.map((x, i) => typeof x === 'string' ? { id: 'i' + i, name: x, status: 'pending' } : x);
-      }
-      if (Array.isArray(data.items) && data.items.length) {
-        return data.items.map((x, i) => typeof x === 'string' ? { id: 'i' + i, name: x, status: 'pending' } : x);
-      }
-      return [];
+    function getEmoji(nameStr) {
+      const n = String(nameStr || '').toLowerCase();
+      if (n.includes('banana')) return '🍌';
+      if (n.includes('apple')) return '🍎';
+      if (n.includes('berry') || n.includes('strawberr') || n.includes('blueberr')) return '🍓';
+      if (n.includes('avocado')) return '🥑';
+      if (n.includes('milk')) return '🥛';
+      if (n.includes('egg')) return '🥚';
+      if (n.includes('cheese')) return '🧀';
+      if (n.includes('bread') || n.includes('loaf')) return '🍞';
+      if (n.includes('water')) return '💧';
+      if (n.includes('soda') || n.includes('coke') || n.includes('drink')) return '🥤';
+      if (n.includes('coffee')) return '☕';
+      if (n.includes('chicken') || n.includes('wing')) return '🍗';
+      if (n.includes('beef') || n.includes('steak')) return '🥩';
+      if (n.includes('chip') || n.includes('snack')) return '🍟';
+      return '🛍️';
     }
 
-    function render(data, forceEmpty = false) {
-      const list = extractList(data);
-      if (list.length > 0) {
-        state.items = list;
-        if (data.shopStartedAt) state.startedAt = Number(data.shopStartedAt);
-        if (data.shopBonusSeconds !== undefined) state.bonusSec = Number(data.shopBonusSeconds);
-      } else if (forceEmpty) {
-        state.items = [];
-      }
-
-      const rowsEl = document.getElementById('rows');
-      if (!state.items.length) {
-        rowsEl.innerHTML = '<div style="margin-top:8px;color:#94a3b8;font-size:13px;">Waiting for items... (Click Load Sample Shop)</div>';
-        return;
-      }
-
-      rowsEl.innerHTML = state.items.map((it, idx) => {
-        const done = it.status === 'checked';
-        return `<div class="row ${done ? 'done' : ''}">
-          <span>${done ? '✅' : '⬜'} ${it.name}</span>
-          ${isCtrl ? `<button class="btn" style="margin:0;padding:6px 10px;" onclick="toggleItem(${idx})">${done ? 'Undo' : 'Got It'}</button>` : ''}
-        </div>`;
-      }).join('');
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
     }
 
-    async function toggleItem(idx) {
-      const it = state.items[idx];
-      if (!it) return;
-      const action = it.status === 'checked' ? 'uncheck' : 'check';
-      it.status = action === 'check' ? 'checked' : 'pending';
-      state.hasActiveLocalShop = true;
-      render({ shopEntries: state.items, shopStartedAt: state.startedAt, shopBonusSeconds: state.bonusSec });
-      try {
-        await fetch(`${RENDER_URL}/api/shop/action`, {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ action, id: it.id, index: idx })
+    function formatClock(totalSec) {
+      const s = Math.max(0, Math.floor(totalSec));
+      const mins = String(Math.floor(s / 60)).padStart(2, '0');
+      const secs = String(s % 60).padStart(2, '0');
+      return `${mins}:${secs}`;
+    }
+
+    function showBanner(text) {
+      const b = document.getElementById('banner');
+      if (!b) return;
+      b.textContent = text;
+      b.classList.add('show');
+    }
+
+    function hideBanner() {
+      const b = document.getElementById('banner');
+      if (b) b.classList.remove('show');
+    }
+
+    // Confetti
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let particles = [];
+    let animId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function triggerConfettiBurst(count = 120) {
+      const palette = ['#ef4444', '#22d3ee', '#10b981', '#f59e0b', '#ffffff'];
+      for (let i = 0; i < count; i++) {
+        particles.push({
+          x: window.innerWidth * (0.2 + Math.random() * 0.6),
+          y: window.innerHeight * 0.35 + (Math.random() - 0.5) * 70,
+          vx: (Math.random() - 0.5) * 11,
+          vy: -6 - Math.random() * 8,
+          size: 6 + Math.random() * 6,
+          color: palette[Math.floor(Math.random() * palette.length)],
+          rot: Math.random() * Math.PI * 2,
+          vRot: (Math.random() - 0.5) * 0.24,
+          life: 1
         });
-      } catch (e) {}
-    }
-
-    function loadSample() {
-      state.startedAt = Date.now() - 30000;
-      state.bonusSec = 0;
-      state.hasActiveLocalShop = true;
-      render({
-        shopEntries: [
-          { id: '1', name: 'Bananas', status: 'pending' },
-          { id: '2', name: 'Whole Milk', status: 'pending' },
-          { id: '3', name: 'Eggs', status: 'pending' }
-        ],
-        shopStartedAt: state.startedAt,
-        shopBonusSeconds: 0
-      });
-    }
-
-    function clearLocalShop() {
-      state.hasActiveLocalShop = false;
-      render({ shopEntries: [] }, true);
-    }
-
-    function addTwoMin() {
-      state.bonusSec += 120;
-    }
-
-    setInterval(() => {
-      const sec = Math.max(0, Math.floor((Date.now() - state.startedAt) / 1000));
-      const m = String(Math.floor(sec / 60)).padStart(2, '0');
-      const s = String(sec % 60).padStart(2, '0');
-      const par = Math.max(120, (state.items.length || 1) * 60 + state.bonusSec);
-      const lbl = document.getElementById('timer-lbl');
-      const card = document.getElementById('card');
-      lbl.textContent = `⏱️ ${m}:${s}`;
-      if (sec >= par) {
-        lbl.style.color = '#ef4444';
-        card.style.borderColor = '#ef4444';
-      } else if (sec >= par * 0.75) {
-        lbl.style.color = '#f59e0b';
-        card.style.borderColor = '#f59e0b';
-      } else {
-        lbl.style.color = '#22d3ee';
-        card.style.borderColor = 'rgba(255,255,255,0.16)';
       }
-    }, 1000);
-
-    async function poll() {
-      try {
-        const r = await fetch(`${RENDER_URL}/api/current-items?t=${Date.now()}`, { cache: 'no-store' });
-        if (r.ok) {
-          const d = await r.json();
-          const serverItems = extractList(d);
-          if (serverItems.length > 0) {
-            state.hasActiveLocalShop = false;
-            render(d);
-          } else if (!state.hasActiveLocalShop && state.items.length === 0) {
-            render(d);
-          }
-        }
-      } catch (e) {}
+      if (!animId) runConfetti();
     }
 
-    render({ shopEntries: [] });
-    poll();
-    setInterval(poll, 3000);
-  </script>
-</body>
-</html>
+    function runConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      particles.forEach(p => {
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.28;
+        p.vx *= 0.99;
+        p.rot += p.vRot;
+        p.life -= 0.008;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.
