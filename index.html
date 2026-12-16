@@ -6,7 +6,7 @@
   <title>Papa Gigs — Live Shop HUD & Remote</title>
   <style>
     :root {
-      --bg-card: rgba(10, 12, 18, 0.70);
+      --bg-card: rgba(10, 12, 18, 0.96);
       --bg-panel: #121520;
       --border-subtle: rgba(255, 255, 255, 0.16);
       --text-main: #ffffff;
@@ -50,10 +50,10 @@
       border: 1px solid var(--border-subtle);
       border-radius: 14px;
       padding: 14px 16px;
-      max-width: 620px;
+      max-width: 640px;
       margin: 0 auto 12px;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.6);
-      transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
+      transition: border-color 0.25s ease, box-shadow 0.25s ease;
     }
 
     .panel.sweat {
@@ -63,22 +63,13 @@
 
     .panel.panic {
       border-color: var(--accent-red);
-      box-shadow: 0 0 30px rgba(239, 68, 68, 0.55), 0 10px 28px rgba(0, 0, 0, 0.75);
-      animation: shake 0.55s infinite;
+      box-shadow: 0 0 26px rgba(239, 68, 68, 0.45), 0 10px 28px rgba(0, 0, 0, 0.7);
     }
 
     .panel.cart-full,
     .panel.checked-out {
       border-color: var(--accent-green);
       box-shadow: 0 0 28px rgba(16, 185, 129, 0.45), 0 10px 28px rgba(0, 0, 0, 0.65);
-    }
-
-    @keyframes shake {
-      0%, 100% { transform: translate(0, 0) rotate(0deg); }
-      20% { transform: translate(-3px, 1px) rotate(-0.35deg); }
-      40% { transform: translate(3px, -1px) rotate(0.35deg); }
-      60% { transform: translate(-2px, -1px) rotate(-0.2deg); }
-      80% { transform: translate(2px, 1px) rotate(0.2deg); }
     }
 
     /* Remote Panel (?control=1) */
@@ -134,6 +125,10 @@
       margin-bottom: 8px;
     }
 
+    .btn-grid.three {
+      grid-template-columns: repeat(3, 1fr);
+    }
+
     .btn-grid.four {
       grid-template-columns: repeat(4, 1fr);
     }
@@ -185,14 +180,15 @@
       color: #cbd5e1;
     }
 
-    .add-form {
+    .inline-form {
       display: flex;
       gap: 8px;
       margin-top: 8px;
     }
 
-    .add-input {
+    .text-input {
       flex: 1;
+      min-width: 0;
       background: rgba(0, 0, 0, 0.45);
       border: 1px solid rgba(255, 255, 255, 0.18);
       border-radius: 9px;
@@ -202,21 +198,29 @@
       outline: none;
     }
 
-    .add-input:focus {
+    .text-input:focus {
       border-color: var(--accent-cyan);
     }
 
+    /* Top Status Bar & Price Strip */
     .status-bar {
       display: flex;
       justify-content: space-between;
       align-items: center;
       gap: 10px;
       flex-wrap: wrap;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
       padding: 8px 12px;
       border-radius: 10px;
       background: rgba(255, 255, 255, 0.05);
       border: 1px solid rgba(255, 255, 255, 0.12);
+    }
+
+    .status-left {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
     }
 
     .status-text {
@@ -240,6 +244,23 @@
       color: #6ee7b7;
     }
 
+    .price-tag {
+      font-size: 13px;
+      font-weight: 900;
+      padding: 4px 9px;
+      border-radius: 7px;
+      background: rgba(34, 211, 238, 0.14);
+      border: 1px solid rgba(34, 211, 238, 0.4);
+      color: #67e8f9;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .price-tag.actual {
+      background: rgba(16, 185, 129, 0.18);
+      border-color: rgba(16, 185, 129, 0.5);
+      color: #6ee7b7;
+    }
+
     .timer-pill {
       font-size: 14px;
       font-weight: 900;
@@ -249,6 +270,26 @@
       background: rgba(0, 0, 0, 0.45);
       border: 1px solid rgba(34, 211, 238, 0.45);
       color: #67e8f9;
+    }
+
+    .game-strip {
+      display: none;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+      margin-bottom: 10px;
+      padding: 7px 12px;
+      border-radius: 9px;
+      background: rgba(245, 158, 11, 0.12);
+      border: 1px solid rgba(245, 158, 11, 0.35);
+      font-size: 13px;
+      font-weight: 800;
+      color: #fde68a;
+    }
+
+    .game-strip.active {
+      display: flex;
     }
 
     .progress-bar {
@@ -296,7 +337,15 @@
       align-items: center;
       gap: 10px;
       min-width: 0;
+      flex: 1;
       cursor: pointer;
+    }
+
+    .item-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
     }
 
     .item-name {
@@ -327,29 +376,50 @@
       <div id="sync-badge" class="sync-badge">● READY</div>
     </div>
 
-    <div class="btn-grid four">
-      <button class="btn green" onclick="loadSample()">🧪 Sample</button>
-      <button class="btn cyan" onclick="addTwoMin()">+2m Clock</button>
-      <button class="btn amber" onclick="markCheckedOut()">🏁 Checked Out</button>
+    <div class="btn-grid three">
+      <button class="btn green" onclick="startShop()">🚀 Start Shop</button>
+      <button class="btn cyan" onclick="loadSample()">🧪 Sample</button>
       <button class="btn muted" onclick="clearLocalShop()">Clear</button>
     </div>
 
-    <div class="btn-grid">
-      <button class="btn red" onclick="triggerPanicTest()">😱 Test Panic</button>
+    <div class="btn-grid three">
+      <button class="btn cyan" onclick="addTwoMin()">+2m Clock</button>
+      <button class="btn amber" onclick="markCheckedOut()">🏁 Checked Out</button>
       <button class="btn green" onclick="triggerConfettiBurst(130)">🎉 Confetti Burst</button>
     </div>
 
-    <form class="add-form" onsubmit="addCustomItem(event)">
-      <input id="custom-item" class="add-input" type="text" placeholder="Add item (e.g., 2x Avocados)..." />
+    <form class="inline-form" onsubmit="setActualPriceSubmit(event)">
+      <input id="actual-price-input" class="text-input" type="number" step="0.01" min="0" placeholder="Actual total (e.g., 325.00)..." />
+      <button class="btn amber" type="submit">Set Actual</button>
+    </form>
+
+    <form class="inline-form" onsubmit="addTestGuessSubmit(event)">
+      <input id="test-viewer-input" class="text-input" type="text" placeholder="Viewer name" style="max-width: 130px;" />
+      <input id="test-guess-input" class="text-input" type="number" step="0.01" min="0" placeholder="!price guess (e.g., 325.00)" />
+      <button class="btn cyan" type="submit">+ Guess</button>
+    </form>
+
+    <form class="inline-form" onsubmit="addCustomItem(event)">
+      <input id="custom-item" class="text-input" type="text" placeholder="Add item (e.g., 2x Avocados)..." />
       <button class="btn green" type="submit">+ Add</button>
     </form>
   </div>
 
   <div id="card" class="panel">
     <div class="status-bar">
-      <span id="status-lbl" class="status-text">Ready to shop</span>
+      <div class="status-left">
+        <span id="status-lbl" class="status-text">Ready to shop</span>
+        <span id="ai-price-lbl" class="price-tag" style="display:none;">AI Est: $0.00</span>
+        <span id="actual-price-lbl" class="price-tag actual" style="display:none;">Actual: $0.00</span>
+      </div>
       <span id="timer-lbl" class="timer-pill">⏱️ 00:00</span>
     </div>
+
+    <div id="game-strip" class="game-strip">
+      <span id="game-status-text">🎯 !price game open — 0 guesses</span>
+      <span id="game-winner-text"></span>
+    </div>
+
     <div class="progress-bar">
       <div id="progress-fill" class="progress-fill"></div>
     </div>
@@ -374,11 +444,20 @@
       checkedOut: false,
       finalSeconds: null,
       celebratedCartFull: false,
-      lastSignature: ''
+      lastSignature: '',
+      aiEstimatedPrice: null,
+      actualPrice: null,
+      guesses: []
     };
 
     function listSignature(list) {
       return (list || []).map(i => `${i.id || ''}:${i.name}:${i.status || 'pending'}`).join('|');
+    }
+
+    function formatMoney(val) {
+      const num = Number(val);
+      if (Number.isNaN(num) || num <= 0) return null;
+      return `$${num.toFixed(2)}`;
     }
 
     function broadcastState() {
@@ -389,6 +468,9 @@
         hasActiveLocalShop: state.hasActiveLocalShop,
         checkedOut: state.checkedOut,
         finalSeconds: state.finalSeconds,
+        aiEstimatedPrice: state.aiEstimatedPrice,
+        actualPrice: state.actualPrice,
+        guesses: state.guesses,
         ts: Date.now()
       };
       try {
@@ -411,13 +493,19 @@
       state.finalSeconds = payload.finalSeconds !== undefined && payload.finalSeconds !== null
         ? Number(payload.finalSeconds)
         : null;
+      if (payload.aiEstimatedPrice !== undefined) state.aiEstimatedPrice = payload.aiEstimatedPrice;
+      if (payload.actualPrice !== undefined) state.actualPrice = payload.actualPrice;
+      if (Array.isArray(payload.guesses)) state.guesses = payload.guesses;
       state.lastSignature = listSignature(state.items);
       render({
         shopEntries: state.items,
         shopStartedAt: state.startedAt,
         shopBonusSeconds: state.bonusSec,
         checkedOut: state.checkedOut,
-        elapsedSeconds: state.finalSeconds
+        elapsedSeconds: state.finalSeconds,
+        aiEstimatedPrice: state.aiEstimatedPrice,
+        actualPrice: state.actualPrice,
+        priceGuesses: state.guesses
       }, state.items.length === 0);
     }
 
@@ -533,6 +621,65 @@
       return [];
     }
 
+    function updatePriceAndGameUI() {
+      const aiEl = document.getElementById('ai-price-lbl');
+      const actualEl = document.getElementById('actual-price-lbl');
+      const stripEl = document.getElementById('game-strip');
+      const gameStatusEl = document.getElementById('game-status-text');
+      const gameWinnerEl = document.getElementById('game-winner-text');
+
+      const aiFormatted = formatMoney(state.aiEstimatedPrice);
+      if (aiEl) {
+        if (aiFormatted) {
+          aiEl.textContent = `AI Est: ${aiFormatted}`;
+          aiEl.style.display = 'inline-block';
+        } else {
+          aiEl.style.display = 'none';
+        }
+      }
+
+      const actualNum = state.actualPrice !== null && state.actualPrice !== '' ? Number(state.actualPrice) : null;
+      const actualFormatted = actualNum !== null && !Number.isNaN(actualNum) ? `$${actualNum.toFixed(2)}` : null;
+
+      if (actualEl) {
+        if (actualFormatted) {
+          actualEl.textContent = `Actual: ${actualFormatted}`;
+          actualEl.style.display = 'inline-block';
+        } else {
+          actualEl.style.display = 'none';
+        }
+      }
+
+      const guesses = Array.isArray(state.guesses) ? state.guesses : [];
+      if (stripEl && gameStatusEl && gameWinnerEl) {
+        const showGame = state.items.length > 0 || guesses.length > 0 || actualFormatted !== null;
+        stripEl.classList.toggle('active', showGame);
+        if (!showGame) return;
+
+        if (actualFormatted !== null) {
+          gameStatusEl.textContent = `🔒 Actual: ${actualFormatted} (${guesses.length} !price guesses)`;
+          if (guesses.length > 0) {
+            let best = guesses[0];
+            let bestDiff = Math.abs(Number(best.price) - actualNum);
+            for (const g of guesses) {
+              const diff = Math.abs(Number(g.price) - actualNum);
+              if (diff < bestDiff) {
+                best = g;
+                bestDiff = diff;
+              }
+            }
+            gameWinnerEl.textContent = `🏆 Closest: ${best.viewer} ($${Number(best.price).toFixed(2)}, off $${bestDiff.toFixed(2)})`;
+          } else {
+            gameWinnerEl.textContent = 'No !price guesses recorded';
+          }
+        } else {
+          gameStatusEl.textContent = `🎯 Chat: !price 325.00 (${guesses.length} guess${guesses.length === 1 ? '' : 'es'})`;
+          const lastGuess = guesses[guesses.length - 1];
+          gameWinnerEl.textContent = lastGuess ? `Latest: ${lastGuess.viewer} → $${Number(lastGuess.price).toFixed(2)}` : '';
+        }
+      }
+    }
+
     function updateStatusBar() {
       const total = state.items.length;
       const done = state.items.filter(i => i.status === 'checked').length;
@@ -569,6 +716,8 @@
       } else {
         statusLbl.textContent = `Shopping ${done} of ${total} shopped`;
       }
+
+      updatePriceAndGameUI();
     }
 
     function render(data, forceEmpty = false) {
@@ -584,17 +733,29 @@
           )
         );
 
-        // New list or brand-new unstarted shop resets checked-out unless explicitly checked out
         if (nextSig !== state.lastSignature && doneCount === 0 && !explicitCheckedOut) {
           state.checkedOut = false;
           state.finalSeconds = null;
           state.celebratedCartFull = false;
+          state.actualPrice = null;
+          state.guesses = [];
         }
 
         state.lastSignature = nextSig;
         state.items = list;
         if (data && data.shopStartedAt) state.startedAt = Number(data.shopStartedAt);
         if (data && data.shopBonusSeconds !== undefined) state.bonusSec = Number(data.shopBonusSeconds);
+
+        const estVal = data?.aiEstimatedPrice ?? data?.estimatedPrice;
+        if (estVal !== undefined && estVal !== null && estVal !== '') {
+          state.aiEstimatedPrice = Number(estVal);
+        }
+        if (data && data.actualPrice !== undefined && data.actualPrice !== null && data.actualPrice !== '') {
+          state.actualPrice = Number(data.actualPrice);
+        }
+        if (data && Array.isArray(data.priceGuesses)) {
+          state.guesses = data.priceGuesses;
+        }
 
         if (explicitCheckedOut) {
           state.checkedOut = true;
@@ -608,12 +769,15 @@
       } else if (forceEmpty) {
         state.items = [];
         state.lastSignature = '';
+        state.aiEstimatedPrice = null;
+        state.actualPrice = null;
+        state.guesses = [];
       }
 
       updateStatusBar();
       const rowsEl = document.getElementById('rows');
       if (!state.items.length) {
-        rowsEl.innerHTML = '<div class="empty-msg">Waiting for items... Tap Sample to test.</div>';
+        rowsEl.innerHTML = '<div class="empty-msg">Waiting for items... Tap Start Shop or Sample.</div>';
         return;
       }
 
@@ -626,7 +790,12 @@
               <span>${done ? '✅' : '⬜'}</span>
               <span class="item-name">${emoji} ${escapeHtml(it.name)}</span>
             </div>
-            ${isCtrl ? `<button class="btn green" style="padding:7px 11px;" onclick="toggleItem(${idx})">${done ? 'Undo' : 'Got It'}</button>` : ''}
+            ${isCtrl ? `
+              <div class="item-actions">
+                <button class="btn green" style="padding:7px 11px;" onclick="toggleItem(${idx})">${done ? 'Undo' : 'Got It'}</button>
+                <button class="btn red" style="padding:7px 9px;" title="Remove item" onclick="removeItem(${idx})">✕</button>
+              </div>
+            ` : ''}
           </div>
         `;
       }).join('');
@@ -652,6 +821,22 @@
       }
     }
 
+    async function startShop() {
+      const now = Date.now();
+      state.startedAt = now;
+      state.bonusSec = 0;
+      state.checkedOut = false;
+      state.finalSeconds = null;
+      state.celebratedCartFull = false;
+      state.actualPrice = null;
+      state.guesses = [];
+      state.hasActiveLocalShop = true;
+      updateStatusBar();
+      document.getElementById('timer-lbl').textContent = '⏱️ 00:00';
+      broadcastState();
+      await postAction('start_shop', { shopStartedAt: now });
+    }
+
     async function toggleItem(idx) {
       const it = state.items[idx];
       if (!it) return;
@@ -665,14 +850,31 @@
       await postAction(action, { id: it.id, index: idx });
     }
 
+    async function removeItem(idx) {
+      const it = state.items[idx];
+      if (!it) return;
+      state.items.splice(idx, 1);
+      state.hasActiveLocalShop = true;
+      state.lastSignature = listSignature(state.items);
+      render({ shopEntries: state.items, shopStartedAt: state.startedAt, shopBonusSeconds: state.bonusSec, checkedOut: state.checkedOut }, state.items.length === 0);
+      broadcastState();
+      await postAction('remove', { id: it.id, index: idx });
+    }
+
     function loadSample() {
-      state.startedAt = Date.now() - 30000;
+      state.startedAt = Date.now();
       state.bonusSec = 0;
       state.checkedOut = false;
       state.finalSeconds = null;
       state.celebratedCartFull = false;
       state.hasActiveLocalShop = true;
       state.lastSignature = '';
+      state.aiEstimatedPrice = 319.50;
+      state.actualPrice = null;
+      state.guesses = [
+        { viewer: 'ChatFan1', price: 325.00 },
+        { viewer: 'SurfViewer', price: 312.75 }
+      ];
       render({
         shopEntries: [
           { id: '1', name: 'Organic Bananas', status: 'pending' },
@@ -682,21 +884,45 @@
         ],
         shopStartedAt: state.startedAt,
         shopBonusSeconds: 0,
-        checkedOut: false
+        checkedOut: false,
+        aiEstimatedPrice: state.aiEstimatedPrice,
+        actualPrice: null,
+        priceGuesses: state.guesses
       });
       broadcastState();
     }
 
-    function addTwoMin() {
-      state.bonusSec += 120;
+    async function setActualPriceSubmit(ev) {
+      ev.preventDefault();
+      const input = document.getElementById('actual-price-input');
+      if (!input) return;
+      const val = parseFloat(input.value);
+      if (Number.isNaN(val) || val < 0) return;
+      state.actualPrice = val;
+      state.hasActiveLocalShop = true;
+      updatePriceAndGameUI();
       broadcastState();
+      await postAction('set_actual_price', { actualPrice: val });
     }
 
-    function triggerPanicTest() {
-      state.checkedOut = false;
-      state.finalSeconds = null;
-      const par = Math.max(120, (state.items.length || 3) * 60 + state.bonusSec);
-      state.startedAt = Date.now() - (par + 15) * 1000;
+    async function addTestGuessSubmit(ev) {
+      ev.preventDefault();
+      const nameInput = document.getElementById('test-viewer-input');
+      const guessInput = document.getElementById('test-guess-input');
+      if (!guessInput) return;
+      const priceVal = parseFloat(guessInput.value);
+      if (Number.isNaN(priceVal) || priceVal < 0) return;
+      const viewerName = (nameInput && nameInput.value.trim()) ? nameInput.value.trim() : `Viewer${state.guesses.length + 1}`;
+      guessInput.value = '';
+      state.guesses.push({ viewer: viewerName, price: priceVal });
+      state.hasActiveLocalShop = true;
+      updatePriceAndGameUI();
+      broadcastState();
+      await postAction('price_guess', { viewer: viewerName, price: priceVal });
+    }
+
+    function addTwoMin() {
+      state.bonusSec += 120;
       broadcastState();
     }
 
@@ -708,7 +934,12 @@
       updateStatusBar();
       triggerConfettiBurst(100);
       broadcastState();
-      await postAction('checked_out', { checkedOut: true, status: 'CHECKED_OUT', elapsedSeconds: elapsed });
+      await postAction('checked_out', {
+        checkedOut: true,
+        status: 'CHECKED_OUT',
+        elapsedSeconds: elapsed,
+        actualPrice: state.actualPrice
+      });
     }
 
     function clearLocalShop() {
@@ -717,6 +948,9 @@
       state.finalSeconds = null;
       state.celebratedCartFull = false;
       state.lastSignature = '';
+      state.aiEstimatedPrice = null;
+      state.actualPrice = null;
+      state.guesses = [];
       render({ shopEntries: [], checkedOut: false }, true);
       broadcastState();
     }
